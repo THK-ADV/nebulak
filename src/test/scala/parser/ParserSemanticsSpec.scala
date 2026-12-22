@@ -274,6 +274,22 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
       succeeds(char.many(), "abc")(List('a', 'b', 'c'), "")
     }
 
+    "terminate if no input is consumed" in {
+      succeeds(always(1).many(), "a")(List(1), "a")
+      succeeds(zeroOrMoreSpaces.many(), "  a")(List(()), "a")
+      succeeds(rest.many(), "a")(List("a"), "")
+      succeeds(rest.many(), "")(List(""), "")
+      fails(always(1).many(minimum = 2), "a")("minimum of 2 elements", "a")
+      fails(always(1).all(), "a")("end of input", "a")
+      fails(zeroOrMoreSpaces.all(), " a")("end of input", "a")
+    }
+
+    "accept empty elements as long as separators consume input" in {
+      succeeds(int.option.many(comma), "1,,2,a")(List(Some(1), None, Some(2), None), "a")
+      succeeds(int.option.all(comma), "1,,2")(List(Some(1), None, Some(2)), "")
+      fails(int.option.all(comma), "1,,a")("separator: ,", "a")
+    }
+
     "apply the terminator after the elements" in {
       val p = int.many(comma, prefix(";"), minimum = 2)
       succeeds(p, "1,2;3")(List(1, 2), "3")

@@ -63,7 +63,10 @@ case class Parser[A](parse: String => (Either[ParsingError, A], String)) extends
   /** Same as `zip(that)` but keeps only this parser's result. */
   inline def skip[B](that: Parser[B]): Parser[A] = this.zip(that).map(_._1)
 
-  /** Repeatedly parses this (with optional separator/terminator) into a list; enforces `minimum` elements. */
+  /**
+   * Repeatedly parses this (with optional separator/terminator) into a list; enforces `minimum` elements. Consumes a
+   * trailing separator and stops if neither the separator nor this consumes input.
+   */
   def many(
       separator: Parser[Unit] = always(()),
       terminator: Parser[Unit] = always(()),
@@ -79,6 +82,7 @@ case class Parser[A](parse: String => (Either[ParsingError, A], String)) extends
         var firstElement    = true
 
         while (loopError.isEmpty) {
+          val start = soFar
           if (!firstElement) {
             val (sep, rest2) = separator.parse(soFar)
             sep match {
@@ -93,6 +97,8 @@ case class Parser[A](parse: String => (Either[ParsingError, A], String)) extends
           if (loopError.isEmpty) {
             val (a, rest) = parse(soFar)
             a match {
+              case Right(_) if !firstElement && rest == start =>
+                loopError = Some(ParsingError("end of input", rest))
               case Right(a) =>
                 as += a
                 soFar = rest
@@ -123,7 +129,10 @@ case class Parser[A](parse: String => (Either[ParsingError, A], String)) extends
         }
       }
 
-  /** Parses this as long as input is non-empty and parsing succeeds; separator between elements. */
+  /**
+   * Parses this until the input is empty; separator between elements. Fails if an element or separator fails, or if
+   * neither of them consumes input.
+   */
   def all(separator: Parser[Unit] = always(())): Parser[List[A]] =
     Parser { str =>
       val as           = ListBuffer[A]()
@@ -132,6 +141,7 @@ case class Parser[A](parse: String => (Either[ParsingError, A], String)) extends
       var firstElement = true
 
       while (loopError.isEmpty && soFar.nonEmpty) {
+        val start = soFar
         if (!firstElement) {
           val (sep, rest2) = separator.parse(soFar)
           sep match {
@@ -146,6 +156,8 @@ case class Parser[A](parse: String => (Either[ParsingError, A], String)) extends
         if (loopError.isEmpty) {
           val (a, rest) = parse(soFar)
           a match {
+            case Right(_) if !firstElement && rest == start =>
+              loopError = Some(ParsingError("end of input", rest))
             case Right(a) =>
               as += a
               soFar = rest
