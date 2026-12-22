@@ -79,9 +79,11 @@ case class Printer[A](print: (A, StringBuilder) => Either[PrintingError, StringB
       loopError match {
         case Some(e) => Left(e)
         case None    =>
+          val length = soFar.length
           terminator.print((), soFar) match {
             case Right(soFar0) => Right(soFar0)
             case Left(e)       =>
+              soFar.setLength(length)
               Left(PrintingError(s"terminator: ${e.expected}", soFar.toString()))
           }
       }
