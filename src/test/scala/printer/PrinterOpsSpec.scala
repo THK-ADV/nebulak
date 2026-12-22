@@ -22,6 +22,7 @@ class PrinterOpsSpec extends AnyWordSpec with PrinterAssertions {
   private val p15 = p14.take(char)
   private val p16 = p15.take(char)
   private val p17 = p16.take(char)
+  private val p18 = p17.take(char)
 
   private val t2  = ('a', 'b')
   private val t3  = ('a', 'b', 'c')
@@ -39,6 +40,7 @@ class PrinterOpsSpec extends AnyWordSpec with PrinterAssertions {
   private val t15 = ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o')
   private val t16 = ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p')
   private val t17 = ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q')
+  private val t18 = ('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r')
 
   "take" should {
     "print each element of the tuple" in {
@@ -57,6 +59,7 @@ class PrinterOpsSpec extends AnyWordSpec with PrinterAssertions {
       prints(p15, t15)("abcdefghijklmno")
       prints(p16, t16)("abcdefghijklmnop")
       prints(p17, t17)("abcdefghijklmnopq")
+      prints(p18, t18)("abcdefghijklmnopqr")
     }
 
     "print to tuple printers of any origin" in {
@@ -75,6 +78,7 @@ class PrinterOpsSpec extends AnyWordSpec with PrinterAssertions {
       prints(p14.repeat(1).take(char), t15)("abcdefghijklmno")
       prints(p15.repeat(1).take(char), t16)("abcdefghijklmnop")
       prints(p16.repeat(1).take(char), t17)("abcdefghijklmnopq")
+      prints(p17.repeat(1).take(char), t18)("abcdefghijklmnopqr")
       prints(prefix("(").take(p2).take(char).skip(prefix(")")), t3)("(abc)")
       prints(p2.repeat(2).take(char), t3)("ababc")
     }

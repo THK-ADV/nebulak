@@ -162,4 +162,16 @@ object PrinterOps {
           ((a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p), q)
       }
   }
+
+  final implicit class P17[A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q](
+      p1: Printer[(A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q)]
+  ) {
+    def take[R](
+        p2: Printer[R]
+    ): Printer[(A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R)] =
+      p1.zip(p2).contraMapSuccess {
+        case (a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r) =>
+          ((a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q), r)
+      }
+  }
 }
