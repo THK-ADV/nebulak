@@ -346,7 +346,7 @@ object Parser {
     }
   }
 
-  /** Parses from the start up to (but not including) the first `to`; input must start with `from`. */
+  /** Parses `from` and everything up to (but not including) the first `to` behind it. */
   def range(from: String, to: String): Parser[String] =
     Parser { str =>
       if (!str.startsWith(from))
@@ -354,7 +354,7 @@ object Parser {
           ParsingError(s"string to start with $from as a lower bound", str)
         ) -> str
       else {
-        val end = str.indexOf(to)
+        val end = str.indexOf(to, from.length)
         if (end == -1)
           Left(
             ParsingError(s"string to contain $to as a upper bound", str)

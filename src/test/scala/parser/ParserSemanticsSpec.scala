@@ -116,6 +116,9 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
     "include the lower but not the upper bound of a range" in {
       succeeds(range("a", "c"), "abcabc")("ab", "cabc")
       succeeds(range("a", "b"), "ab")("a", "b")
+      succeeds(range("---", "---"), "---\na\n---\n")("---\na\n", "---\n")
+      succeeds(range("a:", ":"), "a:b:c")("a:b", ":c")
+      fails(range("a:", ":"), "a:b")("string to contain : as a upper bound", "a:b")
       fails(range("a", "b"), "")("string to start with a as a lower bound", "")
     }
   }
