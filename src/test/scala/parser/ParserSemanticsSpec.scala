@@ -259,6 +259,12 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
       succeeds(int.many(zeroOrMoreSpaces), "1 2 \n a")(List(1, 2), "a")
     }
 
+    "stop at a missing separator" in {
+      succeeds(char.many(comma), "abc")(List('a'), "bc")
+      succeeds(char.many(comma), "a,bcd")(List('a', 'b'), "cd")
+      fails(char.many(comma, minimum = 2), "abc")("minimum of 2 elements", "bc")
+    }
+
     "restart after the last separator if an element fails" in {
       val pair = int.skip(prefix(":")).zip(int)
       succeeds(pair.many(comma), "1:2,3:4,5;6")(List((1, 2), (3, 4)), "5;6")

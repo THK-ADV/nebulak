@@ -90,15 +90,17 @@ case class Parser[A](parse: String => (Either[ParsingError, A], String)) extends
                 )
             }
           }
-          val (a, rest) = parse(soFar)
-          a match {
-            case Right(a) =>
-              as += a
-              soFar = rest
-            case Left(e) =>
-              loopError = Some(e)
+          if (loopError.isEmpty) {
+            val (a, rest) = parse(soFar)
+            a match {
+              case Right(a) =>
+                as += a
+                soFar = rest
+              case Left(e) =>
+                loopError = Some(e)
+            }
+            firstElement = false
           }
-          firstElement = false
         }
 
         val (term, rest) = terminator.parse(soFar)
