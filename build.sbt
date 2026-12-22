@@ -1,7 +1,9 @@
+ThisBuild / scalaVersion := "3.9.0"
+ThisBuild / scalacOptions += "-release:17"
+
 name := "nebulak"
 organization := "de.th-koeln.inf.adv"
-version := "0.14"
-scalaVersion := "3.3.3"
+version := "0.15"
 
 homepage := Some(url("https://github.com/THK-ADV/nebulak"))
 licenses := Seq("MIT" -> url("https://opensource.org/licenses/MIT"))
@@ -9,10 +11,15 @@ scmInfo := Some(
   ScmInfo(url("https://github.com/THK-ADV/nebulak"), "scm:git@github.com:THK-ADV/nebulak.git")
 )
 
-resolvers += "Artima Maven Repository" at "https://repo.artima.com/releases"
+libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.20" % "test"
 
-libraryDependencies += "org.scalactic" %% "scalactic" % "3.2.19"
-libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.19" % "test"
+lazy val nebulak = project.in(file("."))
+
+/** Run with `bench/Jmh/run -prof gc`. */
+lazy val bench = project
+  .dependsOn(nebulak % "compile->test")
+  .enablePlugins(JmhPlugin)
+  .settings(publish / skip := true)
 
 publishTo := Some(
   "GitHub <THK-ADV> Apache Maven Packages" at "https://maven.pkg.github.com/THK-ADV/nebulak"

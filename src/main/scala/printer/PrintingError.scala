@@ -6,13 +6,5 @@ case class PrintingError(expected: String, found: String) extends Throwable {
 
   override def getLocalizedMessage = getMessage
 
-  override def getMessage =
-    s"""
-       |Printing error:
-       |
-       |Expected:
-       |$expected
-       |
-       |Found:
-       |$found""".stripMargin
+  override def getMessage = s"\nPrinting error:\n\nExpected:\n$expected\n\nFound:\n$found"
 }
