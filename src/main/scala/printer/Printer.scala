@@ -114,10 +114,12 @@ object Printer {
       Right(input.append(int))
   }
 
-  /** Appends the double to the builder. */
+  /** Appends the double as a decimal number, that is without an exponent. */
   val double: Printer[Double] = Printer {
     case (double, input) =>
-      Right(input.append(double))
+      val abs = math.abs(double)
+      if (abs == 0 || abs >= 1e-3 && abs < 1e7 || !double.isFinite) Right(input.append(double))
+      else Right(input.append(java.math.BigDecimal.valueOf(double).stripTrailingZeros.toPlainString))
   }
 
   /** Appends the character to the builder. */

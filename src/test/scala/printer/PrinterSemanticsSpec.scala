@@ -22,6 +22,7 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
       prints(double, -0d)("-0.0")
       prints(double, 1234567.125)("1234567.125")
       prints(double, 0.001)("0.001")
+      prints(double, 9999999.5)("9999999.5")
       prints(char, '€')("€")
       prints(whitespace, ())(" ")
       prints(newline, ())("\n")
@@ -30,6 +31,20 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
       prints(always[Int](), 1)("")
       fails(never[Int](), 1)("fail", "1")
       fails(never[Unit]("x"), ())("x", "()")
+    }
+
+    "print doubles without an exponent" in {
+      prints(double, 1e7)("10000000")
+      prints(double, -1.25e10)("-12500000000")
+      prints(double, 1e-5)("0.00001")
+      prints(double, -9.99e-4)("-0.000999")
+      val random  = new scala.util.Random(42)
+      val doubles = Iterator.continually(java.lang.Double.longBitsToDouble(random.nextLong())).filter(_.isFinite)
+      (doubles.take(1000) ++ List(Double.MinValue, Double.MaxValue, Double.MinPositiveValue)).foreach { d =>
+        assert(
+          double.print(d, new StringBuilder).map(s => parser.Parser.double.parse(s.toString)) == Right((Right(d), ""))
+        )
+      }
     }
 
     "append strings only if they match" in {
