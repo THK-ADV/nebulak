@@ -316,7 +316,7 @@ object Parser {
     val end = str.indexOf(string)
     if (end != -1) {
       val s = str.slice(0, end)
-      Right(s) -> str.drop(end - 1 + string.length)
+      Right(s) -> str.drop(end)
     } else {
       Left(ParsingError(string, str)) -> str
     }

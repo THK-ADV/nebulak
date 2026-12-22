@@ -99,6 +99,7 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
       succeeds(prefixTo("::"), "::")("", "")
       succeeds(prefixTo("\n"), "\na")("", "a")
       succeeds(prefixUntil("\n"), "\na")("", "\na")
+      succeeds(prefixUntil("::"), "a:b::c")("a:b", "::c")
       succeeds(prefixUntil("\n"), "ä€\n")("ä€", "\n")
       fails(prefixTo("::"), "a:b")("::", "a:b")
       fails(prefixTo("a"), "")("a", "")
