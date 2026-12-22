@@ -1,8 +1,9 @@
+ThisBuild / scalaVersion := "3.9.0"
+ThisBuild / scalacOptions += "-release:17"
+
 name := "nebulak"
 organization := "de.th-koeln.inf.adv"
 version := "0.14"
-scalaVersion := "3.9.0"
-scalacOptions += "-release:17"
 
 homepage := Some(url("https://github.com/THK-ADV/nebulak"))
 licenses := Seq("MIT" -> url("https://opensource.org/licenses/MIT"))
@@ -11,6 +12,14 @@ scmInfo := Some(
 )
 
 libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.20" % "test"
+
+lazy val nebulak = project.in(file("."))
+
+/** Run with `bench/Jmh/run -prof gc`. */
+lazy val bench = project
+  .dependsOn(nebulak % "compile->test")
+  .enablePlugins(JmhPlugin)
+  .settings(publish / skip := true)
 
 publishTo := Some(
   "GitHub <THK-ADV> Apache Maven Packages" at "https://maven.pkg.github.com/THK-ADV/nebulak"
