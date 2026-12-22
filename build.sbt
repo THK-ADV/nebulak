@@ -1,7 +1,8 @@
 name := "nebulak"
 organization := "de.th-koeln.inf.adv"
 version := "0.14"
-scalaVersion := "3.3.3"
+scalaVersion := "3.9.0"
+scalacOptions += "-release:17"
 
 homepage := Some(url("https://github.com/THK-ADV/nebulak"))
 licenses := Seq("MIT" -> url("https://opensource.org/licenses/MIT"))
@@ -9,7 +10,7 @@ scmInfo := Some(
   ScmInfo(url("https://github.com/THK-ADV/nebulak"), "scm:git@github.com:THK-ADV/nebulak.git")
 )
 
-libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.19" % "test"
+libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.20" % "test"
 
 publishTo := Some(
   "GitHub <THK-ADV> Apache Maven Packages" at "https://maven.pkg.github.com/THK-ADV/nebulak"

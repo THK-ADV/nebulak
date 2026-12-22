@@ -326,10 +326,10 @@ object Parser {
   def oneOf[A](ps: Parser[A]*): Parser[A] = ps.size match {
     case 0 => never("one parser")
     case 1 => ps.head
-    case _ => ps.reduce(_ or _)
+    case _ => ps.reduce(_.or(_))
   }
 
-  def oneOf[A](ps: List[Parser[A]]): Parser[A] = oneOf(ps: _*)
+  def oneOf[A](ps: List[Parser[A]]): Parser[A] = oneOf(ps*)
 
   /** Runs `p` and discards its result (success with `()`). */
   def skipFirst[A](p: Parser[A]): Parser[Unit] = p.map(_ => ())

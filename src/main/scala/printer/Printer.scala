@@ -176,8 +176,8 @@ object Printer {
   def oneOf[A](ps: Printer[A]*): Printer[A] = ps.size match {
     case 0 => never("one printer")
     case 1 => ps.head
-    case _ => ps.reduce(_ or _)
+    case _ => ps.reduce(_.or(_))
   }
 
-  def oneOf[A](ps: List[Printer[A]]): Printer[A] = oneOf(ps: _*)
+  def oneOf[A](ps: List[Printer[A]]): Printer[A] = oneOf(ps*)
 }
