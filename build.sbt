@@ -3,7 +3,7 @@ ThisBuild / scalacOptions += "-release:17"
 
 name := "nebulak"
 organization := "de.th-koeln.inf.adv"
-version := "0.14"
+version := "0.15"
 
 homepage := Some(url("https://github.com/THK-ADV/nebulak"))
 licenses := Seq("MIT" -> url("https://opensource.org/licenses/MIT"))
