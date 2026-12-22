@@ -25,6 +25,8 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
       fails(int, "-2147483649")("an integer", "-2147483649")
       fails(int, "99999999999999999999")("an integer", "99999999999999999999")
       fails(int, "-99999999999999999999")("an integer", "-99999999999999999999")
+      fails(int, "21474836470")("an integer", "21474836470")
+      fails(int, "-21474836480")("an integer", "-21474836480")
     }
 
     "not parse ints without digits" in

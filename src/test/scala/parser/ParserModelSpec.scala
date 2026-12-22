@@ -206,6 +206,8 @@ class ParserModelSpec extends AnyWordSpec {
             "+",
             ".",
             "5.5",
+            "-2147483648",
+            "9007199254740993",
             " ",
             "\n",
             "\r\n",

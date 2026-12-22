@@ -108,7 +108,7 @@ object Parser {
       digit = digitAt(input, i)
     }
     if (isNegative(in)) n = -n
-    if (i == start || n != n.toInt) in.fail("an integer")
+    if (i == start || digit >= 0 || n != n.toInt) in.fail("an integer")
     else {
       in.position = i
       n.toInt
