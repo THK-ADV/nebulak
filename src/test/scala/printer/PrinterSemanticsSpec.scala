@@ -137,6 +137,7 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
       val a = literal("a")
       fails(a.zeroOrMore(comma), List("a", "b", "c"))("a", "b")
       fails(a.zeroOrMore(never("separator")), List("a", "a"))("separator", "()")
+      fails(a.zeroOrMore(never("separator")), List("a", "b"))("separator", "()")
       prints(a.zeroOrMore(never("separator")), List("a"))("a")
       fails(a.zeroOrMore(comma, never("x")), List("a", "a"))("terminator: x", "> a,a")
       fails(comma.take(a.zeroOrMore(comma, never("x"))), Nil)("terminator: x", "> ,")

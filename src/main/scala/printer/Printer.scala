@@ -66,9 +66,11 @@ case class Printer[A](print: (A, StringBuilder) => Either[PrintingError, StringB
             case Left(e)       => loopError = Some(e)
           }
         }
-        this.print(a, soFar) match {
-          case Right(soFar0) => soFar = soFar0
-          case Left(e)       => loopError = Some(e)
+        if (loopError.isEmpty) {
+          this.print(a, soFar) match {
+            case Right(soFar0) => soFar = soFar0
+            case Left(e)       => loopError = Some(e)
+          }
         }
         firstElement = false
         index += 1
