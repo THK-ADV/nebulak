@@ -154,6 +154,12 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
       fails(times.skip(comma), "1:ab")(",", "b")
     }
 
+    "be of any length" in {
+      val p = List.fill(100000)(comma).foldLeft(int)(_.skip(_))
+      succeeds(p, "1" + "," * 100001)(1, ",")
+      fails(p, "1" + "," * 99999)(",", "")
+    }
+
     "not modify results which are mapped to null or unit" in {
       succeeds(int.map(_ => null), "1a")(null, "a")
       succeeds(always(null).zip(int.map(_ => null)), "1a")((null, null), "a")
@@ -205,6 +211,14 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
         fails(p, "person.?")(ids.sorted.reverse.mkString(" or "), "person.?")
         fails(p, "")(ids.sorted.reverse.mkString(" or "), "")
       }
+    }
+
+    "be of any number" in {
+      val ids = List.tabulate(100000)(i => s"$i;")
+      succeeds(oneOf(ids.map(literal)), "99999;a")("99999;", "a")
+      fails(oneOf(ids.map(literal)), "100000;")(ids.mkString(" or "), "100000;")
+      succeeds(oneOf(List.fill(100000)(never[Char]()) :+ char), "a")('a', "")
+      fails(oneOf(ids.map(never[Char])), "a")(ids.mkString(" or "), "a")
     }
 
     "continue with the next alternative if a literal matches but the parser fails" in {
@@ -343,6 +357,9 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
       succeeds(upper.skip(comma).option.zip(upper), "ABc")((None, "AB"), "c")
       succeeds(not(skipFirst(upper.skip(comma))).take(upper), "ABc")("AB", "c")
     }
+
+    "leave the whole input if they fail" in
+      fails(Parser[Int](str => (Left(ParsingError("x", str.drop(1))), str.drop(2))), "abc")("x", "bc")
 
     "be free to replace the rest" in {
       val unescape = Parser(str => (Right(()), str.replace("&lt;", "<")))

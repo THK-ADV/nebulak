@@ -1,67 +1,53 @@
 package parser
 
-import scala.collection.mutable.ListBuffer
+import scala.annotation.publicInBinary
 
 /** Parses a prefix of a string into a value of type `A`, returning the result and the remaining string. */
-case class Parser[A](parse: String => (Either[ParsingError, A], String)) extends AnyVal {
+abstract class Parser[A] private[parser] () {
   import Parser.always
   import Parser.never
 
-  /** Transforms the result on success; leaves input and error unchanged on failure. */
-  inline def map[B](f: A => B): Parser[B] = Parser { str =>
-    val (a, restA) = parse(str)
-    a match {
-      case Right(a) => Right(f(a)) -> restA
-      case Left(e)  => Left(e)     -> str
+  /** Returns either the value and the rest behind it or the error and the whole input. */
+  def parse(input: String): (Either[ParsingError, A], String) = {
+    val in = Cursor(input)
+    val a  = run(in)
+    if (a.failed) (Left(in.error), input) else (Right(a.value), in.rest)
+  }
+
+  /** Parses at the position of `in` and moves it behind the value. It is up to the caller to go back after a failure. */
+  private[parser] def run(in: Cursor): A | Failed.type
+
+  /** Parses a tuple like `run`, but stores its elements in `values`. Returns whether it succeeds. */
+  private[parser] def runInto(in: Cursor, values: Array[Any]): Boolean = {
+    val a = run(in)
+    !a.failed && {
+      val tuple = a.asInstanceOf[Product]
+      var i     = 0
+      while (i < tuple.productArity) {
+        values(i) = tuple.productElement(i)
+        i += 1
+      }
+      true
     }
   }
+
+  /** What every accepted input starts with and what is reported as expected otherwise, or null if there is no such string. */
+  private[parser] def literal: String = null
+
+  /** Transforms the result on success; leaves input and error unchanged on failure. */
+  def map[B](f: A => B): Parser[B] = Mapped(this, f)
 
   /** Runs this parser, then the parser returned by `f` on the rest; fails if either fails. */
-  inline def flatMap[B](f: A => Parser[B]): Parser[B] = Parser { str =>
-    val (a, restA) = parse(str)
-    a match {
-      case Right(a) =>
-        val (b, restB) = f(a).parse(restA)
-        b match {
-          case Right(b) => Right(b) -> restB
-          case Left(e)  => Left(e)  -> str
-        }
-      case Left(e) => Left(e) -> str
-    }
-  }
+  def flatMap[B](f: A => Parser[B]): Parser[B] = FlatMapped(this, f)
 
   /** Tries this parser; if it fails, tries `that` on the same input. */
-  inline def or[B >: A](that: => Parser[B]): Parser[B] = Parser { str =>
-    val (a, restA) = this.parse(str)
-    a match {
-      case Right(a) => Right(a) -> restA
-      case Left(e1) =>
-        val (b, restB) = that.parse(str)
-        b match {
-          case Right(b) => Right(b) -> restB
-          case Left(e2) =>
-            val e = ParsingError(s"${e1.expected} or ${e2.expected}", e2.found)
-            Left(e) -> str
-        }
-    }
-  }
+  def or[B >: A](that: => Parser[B]): Parser[B] = Or(this.asInstanceOf[Parser[B]], () => that)
 
   /** Runs this then `that` on the rest; succeeds with the pair of results. */
-  inline def zip[B](that: Parser[B]): Parser[(A, B)] = Parser { str =>
-    val (a, restA) = this.parse(str)
-    a match {
-      case Right(a) =>
-        val (b, restB) = that.parse(restA)
-        b match {
-          case Right(b) => Right((a, b)) -> restB
-          case Left(e)  => Left(e)       -> str
-        }
-      case Left(e) => Left(e) -> str
-    }
-  }
+  def zip[B](that: Parser[B]): Parser[(A, B)] = Zip(this, that)
 
   /** Same as `zip(that)` but keeps only this parser's result. */
-  inline def skip[B](that: Parser[B]): Parser[A] = this.zip(that).map(_._1)
+  def skip[B](that: Parser[B]): Parser[A] = Skip(this, that)
 
   /**
    * Repeatedly parses this (with optional separator/terminator) into a list; enforces `minimum` elements. Consumes a
@@ -72,261 +58,174 @@ case class Parser[A](parse: String => (Either[ParsingError, A], String)) extends
       terminator: Parser[Unit] = always(()),
       minimum: Int = 0
   ): Parser[List[A]] =
-    if (minimum < 0) never("minimum to be positive")
-    else
-      Parser { str =>
-        val as              = ListBuffer[A]()
-        var soFar           = str
-        var loopError       = Option.empty[ParsingError]
-        var terminatorError = Option.empty[ParsingError]
-        var firstElement    = true
-
-        while (loopError.isEmpty) {
-          val start = soFar
-          if (!firstElement) {
-            val (sep, rest2) = separator.parse(soFar)
-            sep match {
-              case Right(_) =>
-                soFar = rest2
-              case Left(e) =>
-                loopError = Some(
-                  ParsingError(s"separator: ${e.expected}", e.found)
-                )
-            }
-          }
-          if (loopError.isEmpty) {
-            val (a, rest) = parse(soFar)
-            a match {
-              case Right(_) if !firstElement && rest == start =>
-                loopError = Some(ParsingError("end of input", rest))
-              case Right(a) =>
-                as += a
-                soFar = rest
-              case Left(e) =>
-                loopError = Some(e)
-            }
-            firstElement = false
-          }
-        }
-
-        val (term, rest) = terminator.parse(soFar)
-        term match {
-          case Right(_) =>
-            soFar = rest
-          case Left(e) =>
-            terminatorError = Some(
-              ParsingError(s"terminator: ${e.expected}", e.found)
-            )
-        }
-
-        terminatorError match {
-          case None if as.size >= minimum =>
-            Right(as.toList) -> soFar
-          case Some(e) =>
-            Left(e) -> str
-          case _ =>
-            Left(ParsingError(s"minimum of $minimum elements", soFar)) -> str
-        }
-      }
+    if (minimum < 0) never("minimum to be positive") else Many(this, separator, terminator, minimum)
 
   /**
    * Parses this until the input is empty; separator between elements. Fails if an element or separator fails, or if
    * neither of them consumes input.
    */
-  def all(separator: Parser[Unit] = always(())): Parser[List[A]] =
-    Parser { str =>
-      val as           = ListBuffer[A]()
-      var soFar        = str
-      var loopError    = Option.empty[ParsingError]
-      var firstElement = true
-
-      while (loopError.isEmpty && soFar.nonEmpty) {
-        val start = soFar
-        if (!firstElement) {
-          val (sep, rest2) = separator.parse(soFar)
-          sep match {
-            case Right(_) =>
-              soFar = rest2
-            case Left(e) =>
-              loopError = Some(
-                ParsingError(s"separator: ${e.expected}", e.found)
-              )
-          }
-        }
-        if (loopError.isEmpty) {
-          val (a, rest) = parse(soFar)
-          a match {
-            case Right(_) if !firstElement && rest == start =>
-              loopError = Some(ParsingError("end of input", rest))
-            case Right(a) =>
-              as += a
-              soFar = rest
-            case Left(e) =>
-              loopError = Some(e)
-          }
-          firstElement = false
-        }
-      }
-
-      loopError match {
-        case Some(e) =>
-          Left(e) -> str
-        case None =>
-          Right(as.toList) -> soFar
-      }
-    }
+  def all(separator: Parser[Unit] = always(())): Parser[List[A]] = All(this, separator)
 
   /** Wraps the result in `Some` on success, or returns `None` without consuming input on failure. */
-  inline def option: Parser[Option[A]] = Parser { str =>
-    val (res, rest) = this.parse(str)
-    res match {
-      case Right(a) => Right(Some(a)) -> rest
-      case Left(_)  => Right(None)    -> str
-    }
-  }
+  def option: Parser[Option[A]] = Optional(this)
 }
 
 object Parser {
 
+  /**
+   * Creates a parser from a function, which gets the remaining input and returns the result and the rest. Prefer to
+   * combine existing parsers, as the remaining input has to be copied.
+   */
+  def apply[A](parse: String => (Either[ParsingError, A], String)): Parser[A] = Custom(parse)
+
   /** Succeeds immediately with `a`, consuming no input. */
-  def always[A](a: A): Parser[A] =
-    Parser(str => Right(a) -> str)
+  def always[A](a: A): Parser[A] = _ => a
 
   /** Always fails with the given expected message; consumes no input. */
-  def never[A](expected: String = "fail"): Parser[A] =
-    Parser(str => Left(ParsingError(expected, str)) -> str)
+  def never[A](expected: String = "fail"): Parser[A] = _.fail(expected)
 
   /** Parses a single character. */
-  val char: Parser[Char] = Parser { str =>
-    if (str.isEmpty) Left(ParsingError("a char", str)) -> str
-    else Right(str.head)                               -> str.tail
-  }
+  val char: Parser[Char] = in =>
+    if (in.isEmpty) in.fail("a char")
+    else {
+      in.position += 1
+      in.input.charAt(in.position - 1)
+    }
 
   /** Parses optional '+' or '-' and returns 1 or -1. */
-  val sign: Parser[Int] = Parser { str =>
-    str.headOption match {
-      case Some(plus) if plus == '+' =>
-        Right(1) -> str.tail
-      case Some(minus) if minus == '-' =>
-        Right(-1) -> str.tail
-      case _ =>
-        Left(ParsingError("+ or -", str)) -> str
-    }
-  }
+  val sign: Parser[Int] = oneOf(Literal("+", 1), Literal("-", -1))
 
   /** Parses an optional sign followed by digits into an integer. */
-  val int: Parser[Int] = Parser { str =>
-    val (sign, str0) = this.sign.or(always(1)).parse(str)
-    sign match {
-      case Right(s) =>
-        val prefix = str0.takeWhile(_.isDigit)
-        (if (s < 0) "-" + prefix else prefix).toIntOption match {
-          case Some(i) => Right(i)                              -> str0.stripPrefix(prefix)
-          case None    => Left(ParsingError("an integer", str)) -> str
-        }
-      case Left(e) =>
-        Left(e) -> str
+  val int: Parser[Int] = { in =>
+    val input = in.input
+    val start = signEnd(in)
+    var i     = start
+    var n     = 0L
+    var digit = digitAt(input, i)
+    while (digit >= 0 && n <= Int.MaxValue) {
+      n = n * 10 + digit
+      i += 1
+      digit = digitAt(input, i)
+    }
+    if (isNegative(in)) n = -n
+    if (i == start || n != n.toInt) in.fail("an integer")
+    else {
+      in.position = i
+      n.toInt
     }
   }
+
+  private def digitAt(input: String, i: Int) = if (i < input.length) Character.digit(input.charAt(i), 10) else -1
+
+  private def isNegative(in: Cursor) = !in.isEmpty && in.input.charAt(in.position) == '-'
+
+  /** The position behind an optional sign. */
+  private def signEnd(in: Cursor) =
+    if (isNegative(in) || !in.isEmpty && in.input.charAt(in.position) == '+') in.position + 1 else in.position
 
   /** Parses an optional sign followed by a decimal number. */
-  val double: Parser[Double] = Parser { str =>
-    val (sign, str0) = this.sign.or(always(1)).parse(str)
-    sign match {
-      case Right(s) =>
-        var decimalCount = 0
-        val prefix       = str0.takeWhile { c =>
-          if (c == '.') decimalCount += 1
-          c.isDigit || (c == '.' && decimalCount <= 1)
-        }
-        prefix.toDoubleOption match {
-          case Some(d) => Right(d * s)                        -> str0.stripPrefix(prefix)
-          case None    => Left(ParsingError("a double", str)) -> str
-        }
-      case Left(e) =>
-        Left(e) -> str
+  val double: Parser[Double] = { in =>
+    val input    = in.input
+    val start    = signEnd(in)
+    var end      = start
+    var n        = 0L
+    var digits   = 0
+    var decimals = -1
+    var continue = true
+    while (continue && end < input.length) {
+      val c = input.charAt(end)
+      if (c >= '0' && c <= '9') {
+        n = n * 10 + (c - '0')
+        digits += 1
+        if (decimals >= 0) decimals += 1
+        end += 1
+      } else if (c == '.' && decimals == -1) {
+        decimals = 0
+        end += 1
+      } else continue = false
+    }
+    if (digits == 0 || end < input.length && input.charAt(end).isDigit) in.fail("a double")
+    else {
+      // Both operands are exact if there are up to 15 digits, so that the quotient is rounded correctly
+      val d =
+        if (digits <= 15) n / powersOf10(math.max(decimals, 0))
+        else java.lang.Double.parseDouble(input.substring(start, end))
+      val negative = isNegative(in)
+      in.position = end
+      if (negative) -d else d
     }
   }
 
+  private val powersOf10 = Array.iterate(1d, 16)(_ * 10)
+
   /** Parses "true" or "false". */
-  val boolean: Parser[Boolean] =
-    oneOf(
-      prefix("true").map(_ => true),
-      prefix("false").map(_ => false)
-    )
+  val boolean: Parser[Boolean] = oneOf(Literal("true", true), Literal("false", false))
 
   /** Parses a single whitespace character. */
-  val whitespace: Parser[Unit] = Parser { str =>
-    if (str.headOption.exists(_.isWhitespace)) Right(()) -> str.tail
-    else Left(ParsingError("whitespace", str))           -> str
-  }
+  val whitespace: Parser[Unit] = in =>
+    if (in.isEmpty || !in.input.charAt(in.position).isWhitespace) in.fail("whitespace")
+    else in.position += 1
 
   /** Consumes zero or more whitespace characters; always succeeds. */
-  val zeroOrMoreSpaces: Parser[Unit] = Parser { str =>
-    Right(()) -> str.dropWhile(_.isWhitespace)
-  }
+  val zeroOrMoreSpaces: Parser[Unit] = in =>
+    while (!in.isEmpty && in.input.charAt(in.position).isWhitespace) in.position += 1
 
   /** Parses a newline (\\n or \\r\\n). */
-  val newline: Parser[Unit] = Parser { str =>
-    if (str.startsWith("\n"))
-      Right(()) -> str.tail
-    else if (str.startsWith("\r\n"))
-      Right(()) -> str.drop(2)
-    else
-      Left(ParsingError("newline", str)) -> str
-  }
+  val newline: Parser[Unit] = in =>
+    if (in.input.startsWith("\n", in.position)) in.position += 1
+    else if (in.input.startsWith("\r\n", in.position)) in.position += 2
+    else in.fail("newline")
 
   /** Succeeds only when the input is empty. */
-  val end: Parser[Unit] = Parser { str =>
-    Either.cond(str.isEmpty, (), ParsingError("end of input", str)) -> str
-  }
+  val end: Parser[Unit] = in => if (in.isEmpty) () else in.fail("end of input")
 
   /** Consumes and returns the entire remaining input. */
-  val rest: Parser[String] = Parser(str => Right(str) -> "")
+  val rest: Parser[String] = in => in.take(in.input.length, in.input.length)
 
   /** Succeeds if the input starts with `p`, consuming it. */
-  def prefix(p: String): Parser[Unit] = Parser { str =>
-    if (str.startsWith(p)) Right(()) -> str.drop(p.length)
-    else Left(ParsingError(p, str))  -> str
-  }
+  def prefix(p: String): Parser[Unit] = Literal(p, ())
 
   /** Like `prefix(lit)` but returns the matched string. */
-  def literal(lit: String): Parser[String] = prefix(lit).map(_ => lit)
+  def literal(lit: String): Parser[String] = Literal(lit, lit)
 
   /** Parses the longest prefix of characters satisfying `p` and returns it. */
-  def prefix(p: Char => Boolean): Parser[String] = Parser { str =>
-    val prefix = str.takeWhile(p)
-    if (prefix.isEmpty) Left(ParsingError("a given prefix", str)) -> str
-    else Right(prefix)                                            -> str.stripPrefix(prefix)
+  inline def prefix(p: Char => Boolean): Parser[String] = scan { (input, start) =>
+    // Inlined to get a loop per predicate, as the JVM only optimizes calls of the same few functions
+    var end = start
+    while (end < input.length && p(input.charAt(end))) end += 1
+    end
+  }
+
+  /** Parses the non-empty string up to the position returned by `end`. */
+  @publicInBinary private[parser] def scan(end: Scan): Parser[String] = { in =>
+    val next = end(in.input, in.position)
+    if (next == in.position) in.fail("a given prefix") else in.take(next, next)
+  }
+
+  private[parser] trait Scan {
+    def apply(input: String, start: Int): Int
   }
 
   /** Parses and returns the substring before the first `string`; consumes the delimiter. */
-  def prefixTo(string: String): Parser[String] = Parser { str =>
-    val end = str.indexOf(string)
-    if (end != -1) {
-      val s = str.slice(0, end)
-      Right(s) -> str.drop(end + string.length)
-    } else {
-      Left(ParsingError(string, str)) -> str
-    }
+  def prefixTo(string: String): Parser[String] = { in =>
+    val end = in.indexOf(string, in.position)
+    if (end == -1) in.fail(string) else in.take(end, end + string.length)
   }
 
   /** Parses and returns the substring before the first `string`; leaves the delimiter in the rest. */
-  def prefixUntil(string: String): Parser[String] = Parser { str =>
-    val end = str.indexOf(string)
-    if (end != -1) {
-      val s = str.slice(0, end)
-      Right(s) -> str.drop(end)
-    } else {
-      Left(ParsingError(string, str)) -> str
-    }
+  def prefixUntil(string: String): Parser[String] = { in =>
+    val end = in.indexOf(string, in.position)
+    if (end == -1) in.fail(string) else in.take(end, end)
   }
 
   /** Tries each parser in order; succeeds with the first success. */
-  def oneOf[A](ps: Parser[A]*): Parser[A] = ps.size match {
-    case 0 => never("one parser")
-    case 1 => ps.head
-    case _ => ps.reduce(_.or(_))
+  def oneOf[A](ps: Parser[A]*): Parser[A] = {
+    val parsers = ps.toArray
+    parsers.length match {
+      case 0 => never("one parser")
+      case 1 => parsers.head
+      case _ => OneOf(parsers)
+    }
   }
 
   def oneOf[A](ps: List[Parser[A]]): Parser[A] = oneOf(ps*)
@@ -338,31 +237,20 @@ object Parser {
   def optional[A >: Unit](p: Parser[A]): Parser[A] = p.or(always(()))
 
   /** Succeeds when `p` fails; fails when `p` succeeds; consumes no input. */
-  def not[A >: Unit](p: Parser[A]): Parser[A] = Parser { str =>
-    val (res, _) = p.parse(str)
-    res match {
-      case Right(_) => Left(ParsingError("not to succeed", str)) -> str
-      case Left(_)  => Right(())                                 -> str
-    }
+  def not[A >: Unit](p: Parser[A]): Parser[A] = { in =>
+    val input    = in.input
+    val position = in.position
+    val a        = p.run(in)
+    in.moveTo(input, position)
+    if (a.failed) () else in.fail("not to succeed")
   }
 
   /** Parses `from` and everything up to (but not including) the first `to` behind it. */
-  def range(from: String, to: String): Parser[String] =
-    Parser { str =>
-      if (!str.startsWith(from))
-        Left(
-          ParsingError(s"string to start with $from as a lower bound", str)
-        ) -> str
-      else {
-        val end = str.indexOf(to, from.length)
-        if (end == -1)
-          Left(
-            ParsingError(s"string to contain $to as a upper bound", str)
-          ) -> str
-        else {
-          val res = str.slice(0, end)
-          Right(res) -> str.drop(end)
-        }
-      }
+  def range(from: String, to: String): Parser[String] = { in =>
+    if (!in.input.startsWith(from, in.position)) in.fail(s"string to start with $from as a lower bound")
+    else {
+      val end = in.indexOf(to, in.position + from.length)
+      if (end == -1) in.fail(s"string to contain $to as a upper bound") else in.take(end, end)
     }
+  }
 }
