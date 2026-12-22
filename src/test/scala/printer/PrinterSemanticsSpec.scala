@@ -94,6 +94,12 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
       prints(oneOf(List(p)), "b")("b")
     }
 
+    "discard what a failed alternative printed" in {
+      prints(comma.skip(never("x")).or(newline), ())("\n")
+      prints(comma.skip(oneOf(comma.skip(never("x")), newline.skip(comma).skip(never("y")), newline)), ())(",\n")
+      prints(int.zeroOrMore(comma, never("x")).or(always()).skip(newline), List(1, 2))("\n")
+    }
+
     "join all expectations and report the value" in {
       fails(literal("a").or(literal("b")).or(literal("c")), "x")("a or b or c", "x")
       fails(literal("a").or(literal("b").or(literal("c"))), "x")("a or b or c", "x")
@@ -147,8 +153,9 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
   }
 
   "Custom printers" should {
-    val quoted: Printer[String] = Printer { case (s, out) =>
-      if (s.contains('"')) Left(PrintingError("no quotes", s)) else Right(out.append('"').append(s).append('"'))
+    val quoted: Printer[String] = Printer {
+      case (s, out) =>
+        if (s.contains('"')) Left(PrintingError("no quotes", s)) else Right(out.append('"').append(s).append('"'))
     }
 
     "be composable like all others" in {
@@ -162,11 +169,15 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
 
     "be free to replace what is printed so far" in {
       val shout: Printer[Unit] = Printer((_, out) => Right(new StringBuilder(out.toString.toUpperCase)))
-      assert(prefix("a").skip(shout).skip(prefix("b")).print((), new StringBuilder("x")).map(_.toString) == Right("XAb"))
+      assert(
+        prefix("a").skip(shout).skip(prefix("b")).print((), new StringBuilder("x")).map(_.toString) == Right("XAb")
+      )
     }
 
     "nest further prints" in {
-      val p = Printer[(Int, Int)] { case ((a, b), out) => int.skip(comma).skip(int.contraMapSuccess(_ => b)).print(a, out) }
+      val p = Printer[(Int, Int)] {
+        case ((a, b), out) => int.skip(comma).skip(int.contraMapSuccess(_ => b)).print(a, out)
+      }
       prints(comma.take(p).skip(newline), (1, 2))(",1,2\n")
     }
   }
@@ -179,7 +190,8 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
     }
 
     "be reusable and thread safe" in {
-      val p    = comma.take(int).skip(comma).zip(int.zeroOrMore(comma)).take(oneOf(literal("a"), literal("b"))).skip(newline)
+      val p =
+        comma.take(int).skip(comma).zip(int.zeroOrMore(comma)).take(oneOf(literal("a"), literal("b"))).skip(newline)
       val pool = Executors.newFixedThreadPool(8)
       val runs = List.fill[Callable[Boolean]](64) { () =>
         (1 to 50).forall(i => p.print((i, List(1, 2), "b"), new StringBuilder).map(_.toString) == Right(s",$i,1,2b\n"))

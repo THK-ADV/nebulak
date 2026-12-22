@@ -31,11 +31,14 @@ case class Printer[A](print: (A, StringBuilder) => Either[PrintingError, StringB
   inline def skipOpt(that: Option[Printer[Unit]]): Printer[A] =
     that.fold(this)(that => this.skip(that))
 
+  /** Tries this printer; if it fails, discards its output and tries `that`. */
   inline def or(that: => Printer[A]): Printer[A] = Printer {
     case (a, input) =>
+      val length = input.length
       this.print(a, input) match {
         case Right(newInput) => Right(newInput)
         case Left(e1)        =>
+          input.setLength(length)
           that.print(a, input) match {
             case Right(newInput) => Right(newInput)
             case Left(e2)        =>

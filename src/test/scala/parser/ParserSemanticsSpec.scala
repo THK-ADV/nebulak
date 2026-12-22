@@ -240,7 +240,8 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
       succeeds(parens, "(((1)))")(4, "")
       fails(parens, "((1)")("an integer or )", "")
       fails(parens, "((a))")("an integer or an integer or an integer or (", "a))")
-      def list: Parser[List[Int]] = prefix("[").take(int.map(List(_)).or(list).many(comma)).skip(prefix("]")).map(_.flatten)
+      def list: Parser[List[Int]] =
+        prefix("[").take(int.map(List(_)).or(list).many(comma)).skip(prefix("]")).map(_.flatten)
       succeeds(list, "[1,[2,[3,4],5],[]]")(List(1, 2, 3, 4, 5), "")
     }
 

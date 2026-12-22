@@ -57,7 +57,7 @@ class ParserOpsSpec extends AnyWordSpec with ParserAssertions {
     }
 
     "append to tuples of any origin" in {
-      val input = "abcdefghijklmnopqrz"
+      val input                               = "abcdefghijklmnopqrz"
       def same[A](p: Parser[A], q: Parser[A]) = assert(p.parse(input) == q.parse(input))
       same(p2.map(identity).take(char), p3)
       same(p3.map(identity).take(char), p4)
