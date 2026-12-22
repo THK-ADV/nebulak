@@ -193,6 +193,7 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
     "describe what was expected and found" in {
       val e = PrintingError("a", "b\nc")
       assert(e.getMessage == "\nPrinting error:\n\nExpected:\na\n\nFound:\nb\nc")
+      assert(PrintingError("a", "| b |\n  | c |").getMessage.endsWith("Found:\n| b |\n  | c |"))
       assert(e.getLocalizedMessage == e.getMessage)
       assert(e.getStackTrace.isEmpty)
     }

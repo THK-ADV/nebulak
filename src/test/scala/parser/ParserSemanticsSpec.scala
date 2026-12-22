@@ -374,6 +374,7 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
     "describe what was expected and found" in {
       val e = ParsingError("a", "b\nc")
       assert(e.getMessage == "\nParsing error:\n\nExpected:\na\n\nFound:\nb\nc")
+      assert(ParsingError("a", "| b |\n  | c |").getMessage.endsWith("Found:\n| b |\n  | c |"))
       assert(e.getLocalizedMessage == e.getMessage)
       assert(e.getStackTrace.isEmpty)
     }
