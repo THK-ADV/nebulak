@@ -17,11 +17,12 @@ class ParserSemanticsSpec extends AnyWordSpec with ParserAssertions {
   "Primitive parsers" should {
     "parse ints up to the limits" in {
       succeeds(int, "2147483647;")(Int.MaxValue, ";")
-      succeeds(int, "-2147483647;")(-Int.MaxValue, ";")
+      succeeds(int, "-2147483648;")(Int.MinValue, ";")
       succeeds(int, "0")(0, "")
       succeeds(int, "-0")(0, "")
       succeeds(int, "00000000000000012a")(12, "a")
       fails(int, "2147483648")("an integer", "2147483648")
+      fails(int, "-2147483649")("an integer", "-2147483649")
       fails(int, "99999999999999999999")("an integer", "99999999999999999999")
       fails(int, "-99999999999999999999")("an integer", "-99999999999999999999")
     }

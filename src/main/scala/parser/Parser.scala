@@ -220,8 +220,8 @@ object Parser {
     sign match {
       case Right(s) =>
         val prefix = str0.takeWhile(_.isDigit)
-        prefix.toIntOption match {
-          case Some(i) => Right(i * s)                          -> str0.stripPrefix(prefix)
+        (if (s < 0) "-" + prefix else prefix).toIntOption match {
+          case Some(i) => Right(i)                              -> str0.stripPrefix(prefix)
           case None    => Left(ParsingError("an integer", str)) -> str
         }
       case Left(e) =>
