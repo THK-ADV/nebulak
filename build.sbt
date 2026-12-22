@@ -9,9 +9,6 @@ scmInfo := Some(
   ScmInfo(url("https://github.com/THK-ADV/nebulak"), "scm:git@github.com:THK-ADV/nebulak.git")
 )
 
-resolvers += "Artima Maven Repository" at "https://repo.artima.com/releases"
-
-libraryDependencies += "org.scalactic" %% "scalactic" % "3.2.19"
 libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.19" % "test"
 
 publishTo := Some(
