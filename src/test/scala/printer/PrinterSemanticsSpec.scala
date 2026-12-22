@@ -72,6 +72,12 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
       prints(int.skipOpt(None), 1)("1")
     }
 
+    "be of any length" in {
+      val p = List.fill(100000)(comma).foldLeft(int)(_.skip(_))
+      prints(p, 1)("1" + "," * 100000)
+      fails(p.skip(never("x")), 1)("x", "()")
+    }
+
     "fail with the first error" in {
       val p = literal("a").skip(comma).zip(literal("b")).zip(int.skip(never("x")))
       fails(p, (("c", "d"), 1))("a", "c")
@@ -122,6 +128,13 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
       fails(comma.take(oneOf(never[Int]("a"), int.contraMap(_ => Left(new Exception("b"))))), 1)("a or b", "1")
       fails(oneOf[Int](), 1)("one printer", "1")
       fails(oneOf[Int](Nil), 1)("one printer", "1")
+    }
+
+    "be of any number" in {
+      val ids = List.tabulate(100000)(_.toString)
+      prints(oneOf(ids.map(literal)), "99999")("9")
+      prints(oneOf(ids.zipWithIndex.map((id, i) => prefix(id).map(_ => i))), 99999)("99999")
+      fails(oneOf(ids.map(literal)), "x")(ids.mkString(" or "), "x")
     }
 
     "not evaluate the second printer unless needed" in {
@@ -204,6 +217,14 @@ class PrinterSemanticsSpec extends AnyWordSpec with PrinterAssertions {
       val out = new StringBuilder("a")
       assert(comma.take(int).print(1, out).exists(_ eq out))
       assert(out.toString == "a,1")
+    }
+
+    "leave the given builder as it was if it fails" in {
+      val out    = new StringBuilder("a")
+      val custom = Printer[Int]((_, out) => { out.append("b"); Left(PrintingError("x", "y")) })
+      assert(comma.take(int).skip(never("x")).print(1, out) == Left(PrintingError("x", "()")))
+      assert(custom.print(1, out) == Left(PrintingError("x", "y")))
+      assert(out.toString == "a")
     }
 
     "be reusable and thread safe" in {
